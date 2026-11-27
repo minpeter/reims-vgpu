@@ -164,13 +164,47 @@ fn kernel_version(release: &str) -> Option<(u32, u32)> {
 }
 
 /// Why a kernel of version `v` runs no VM on reims-vgpu's GPU, if it does not ([`MIN_LINUX`]).
+fn shmem_thp_disabled() -> bool {
+    let top = match std::fs::read_to_string("/sys/kernel/mm/transparent_hugepage/shmem_enabled") {
+        Ok(s) if s.contains("[never]") || s.contains("[deny]") => true,
+        _ => return false,
+    };
+    if !top {
+        return false;
+    }
+    let entries = match std::fs::read_dir("/sys/kernel/mm/transparent_hugepage") {
+        Ok(e) => e,
+        Err(_) => return false,
+    };
+    for entry in entries.flatten() {
+        let name = entry.file_name();
+        let Some(name) = name.to_str() else { continue };
+        if !name.starts_with("hugepages-") {
+            continue;
+        }
+        let path = entry.path().join("shmem_enabled");
+        if path.exists() {
+            let ok = std::fs::read_to_string(&path)
+                .map(|s| s.contains("[never]") || s.contains("[deny]") || s.contains("[inherit]"))
+                .unwrap_or(false);
+            if !ok {
+                return false;
+            }
+        }
+    }
+    true
+}
+
 pub fn kernel_problem(v: (u32, u32)) -> Option<String> {
-    (v < MIN_LINUX).then(|| {
+    let floor = if shmem_thp_disabled() { (6, 13) } else { MIN_LINUX };
+    (v < floor).then(|| {
         let min = format!("{}.{}", MIN_LINUX.0, MIN_LINUX.1);
         format!(
             "this host runs Linux {}.{}, and a VM on reims-vgpu's GPU needs Linux {min} or later: \
              before {min} a udmabuf over large pages is malformed, and an AMD GPU is bound to the \
-             wrong pages of the guest's memory. Install a newer kernel, then start the VM again",
+             wrong pages of the guest's memory. Install a newer kernel (or on Linux >= 6.13, set \
+             transparent_hugepage/shmem_enabled=never with per-size mTHP shmem_enabled=never|inherit), \
+             then start the VM again",
             v.0, v.1
         )
     })
