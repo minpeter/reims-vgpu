@@ -229,7 +229,7 @@ pub const BLOCK_LEN: u64 = metal2vulkan_runtime::MemoryClass::Shared.block_len()
 /// and a Radeon 780M, walks of the desktop, browser scroll, WebGL and 4K video, a GL scene and
 /// two 3D benchmarks raised the guest's carved memory by at most 28 MiB net within a window, and
 /// no take waited on a growth, with one 64 MiB piece kept (**measured**, 11-19).
-pub const HEADROOM: u64 = 64 << 20;
+pub const HEADROOM: u64 = 128 << 20;
 
 /// The alignment of a piece's guest physical address and of a pool's range: 2 MiB, a large page of
 /// the guest's and of the hypervisors' second-level tables. A piece's length need not be a multiple
@@ -240,7 +240,7 @@ pub const PIECE_ALIGN: u64 = 2 << 20;
 
 /// How long a piece stays empty, with a lower piece empty too, before its block goes back to the
 /// source (the module doc's "Headroom and giving blocks back").
-pub const RELEASE_DELAY: Duration = Duration::from_secs(5);
+pub const RELEASE_DELAY: Duration = Duration::from_secs(120);
 
 /// A block's storage mode as the guest's buffers in it see it (metal2vulkan-runtime's
 /// `MemoryClass`).
